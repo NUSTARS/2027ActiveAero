@@ -57,7 +57,8 @@ aeroTables.CnBase         = CnBase;
 aeroTables.CnFinControl   = CnFinControl;
 aeroTables.CaFinControl   = CaFinControl;
 
-save('activecontrolSim/dataDictionaries/aeroTables.mat', "aeroTables")
+savePath = fullfile(fileparts(mfilename('fullpath')), '..', '..', 'dataDictionaries', 'aeroTables.mat');
+save(savePath, "aeroTables")
 
 
 % ------------------------------------------------------------------

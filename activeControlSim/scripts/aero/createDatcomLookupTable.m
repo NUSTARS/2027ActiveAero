@@ -10,59 +10,37 @@ tabsPath = 'datcom.out'; % datcom data for tabs
 % --- Grid sample points for output tables ---
 noFinsData   = readtable(noFinsPath);
 withFinsData = readtable(withFinsPath);
-[flapData, cdiData] = parseDatcomOut(tabsPath);
+[~, fullData] = parseDatcomOut(tabsPath);
 
-machPoints = sort(unique([-withFinsData.Mach withFinsData.Mach]));
-aoaPoints = sort(unique([-withFinsData.Alpha withFinsData.Alpha]));
-controlPoints = sort(unique([-flapData.Delta flapData.Delta]));
+[noFinsData, withFinsData] = flipRocket(noFinsData, withFinsData);
+fullData = flipTabs(fullData);
 
-% Split control input samples so negative angles can be evaluated using the
-% positive-side data and sign flipped (Cn is odd, Ca is even about alpha/control = 0)
-posControl = controlPoints(controlPoints >= 0);
-negControl = controlPoints(controlPoints < 0);
+machPoints = sort(unique([fullData.Mach]));
+aoaPoints = sort(unique([-fullData.Alpha fullData.Alpha]));
+controlPoints = sort(unique([-fullData.Delta fullData.Delta]));
 
-% --- Base airframe coefficients (no fins), at the alpha/Mach sample grid ---
-CpBase = interpGrid(noFinsData.Alpha, noFinsData.Mach, noFinsData.CP, alphaSamples, machSamples);
-CpFull = interpGrid(withFinsData.Alpha, withFinsData.Mach, withFinsData.CP, alphaSamples, machSamples);
+% CP (RAS)
+CpBase = interpGrid(noFinsData.Alpha, noFinsData.Mach, noFinsData.CP, aoaPoints, machPoints);
 
-% --- Fin contribution to Ca/Cn at zero control input ---
-[CaFin, CnFin, CaBase, CnBase] = findFinForce(alphaSamples, machSamples, noFinsData, withFinsData);
+% Fins/Body(RAS) and tabs (DATCOM)
+[CaFin, CnFin, CaBase, CnBase] = findFinForce(aoaPoints, machPoints, noFinsData, withFinsData);
+[CaTab, CnTab] = findTabForce(aoaPoints, machPoints, controlPoints, fullData);
 
-% --- Fin contribution due to control input, split by sign ---
-% Positive control inputs queried directly; negative control inputs queried by
-% mirroring to the positive side and flipping sign (see symmetry note above).
-[posCaControl, posCnControl] = findFinForce(posControl, machSamples, noFinsData, withFinsData);
-[negCaControl, negCnControl] = findFinForce(-1*negControl, machSamples, noFinsData, withFinsData);
-
-% --- Assemble Cn: baseline fin force + control input contribution ---
-CnFinControl = repmat(CnFin, [1 1 numel(controlPoints)]);   % broadcast baseline across all control inputs
-cnControl = controlFactor * [-1*negCnControl, posCnControl];  % Cn is odd -> negate negative-side values
-cnControl = repmat(cnControl, [1 1 numel(alphaSamples)]);
-cnControl = permute(cnControl, [1 3 2]);                      % align dims to [Mach x Alpha x ControlInput]
-CnFinControl = CnFinControl + cnControl;
-
-% --- Assemble Ca: baseline fin force + control input contribution ---
-CaFinControl = repmat(CaFin, [1 1 numel(controlPoints)]);
-caControl = controlFactor * [negCaControl, posCaControl];     % Ca is even -> no sign flip
-caControl = repmat(caControl, [1 1 numel(alphaSamples)]);
-caControl = permute(caControl, [1 3 2]);
-CaFinControl = CaFinControl + caControl;
+CaFin = repmat(CaFin, [1 1 numel(controlPoints)]) + CaTab;
+CnFin = repmat(CnFin, [1 1 numel(controlPoints)]) + CnTab;
 
 % --- Package and save ---
-aeroTables.machPoints     = machSamples;
-aeroTables.aoaPoints      = alphaSamples;
+aeroTables.machPoints     = machPoints;
+aeroTables.aoaPoints      = aoaPoints;
 aeroTables.controlPoints  = controlPoints;
 aeroTables.CpBase         = CpBase;
 aeroTables.CaBase         = CaBase;
 aeroTables.CnBase         = CnBase;
-aeroTables.CnFinControl   = CnFinControl;
-aeroTables.CaFinControl   = CaFinControl;
-aeroTables.CnFull   = CnFin + CnBase;
-aeroTables.CaFull   = CaFin + CaBase;
-aeroTables.CpFull   = CpFull;
+aeroTables.CnFin          = CnFin;
+aeroTables.CaFin          = CaFin;
 
-save('activecontrolSim/dataDictionaries/aeroTables.mat', "aeroTables")
-
+savePath = fullfile(fileparts(mfilename('fullpath')), '..', '..', 'dataDictionaries', 'aeroTables.mat');
+save(savePath, "aeroTables")
 
 % ------------------------------------------------------------------
 % findFinForce: compute the fin's contribution to Ca and Cn by
@@ -78,6 +56,57 @@ function [CaFin, CnFin, CaBase, CnBase] = findFinForce(alphaSamples, machSamples
     CnBase = interpGrid(noFinsData.Alpha, noFinsData.Mach, noFinsData.CNPower_Off, alphaSamples, machSamples);
     CnFull = interpGrid(withFinsData.Alpha, withFinsData.Mach, withFinsData.CNPower_Off, alphaSamples, machSamples);
     CnFin = (CnFull - CnBase) / 2;
+end
+
+% Interpolate tab/control contributions onto the common Mach, angle-of-attack,
+% and control-deflection grid for use in the lookup tables.
+function [CaTab, CnTab] = findTabForce(alphaSamples, machSamples, deltaSamples, fullData)
+    CaTab = interpGrid3D(fullData.Alpha, fullData.Mach, fullData.Delta, ...
+        fullData.dCA, alphaSamples, machSamples, deltaSamples) / 2;
+    CnTab = interpGrid3D(fullData.Alpha, fullData.Mach, fullData.Delta, ...
+        fullData.dCN, alphaSamples, machSamples, deltaSamples) / 2;
+end
+
+function fullTable = flipTabs(fullTable)
+    %flip table 
+    m = fullTable;
+    m.Alpha = -m.Alpha;   m.Delta = -m.Delta;
+    m.dCL   = -m.dCL;     m.dCN   = -m.dCN;
+    % dCDi, dCDmin, dCD, dCA unchanged
+    m = m(m.Alpha ~= 0, :);   % keep the original α = 0 rows only once
+
+    fullTable = sortrows([fullTable; m], {'Mach','Delta','Alpha'});
+
+    % Add d = 0
+    z = fullTable(fullTable.Delta == 5, :);
+    z.Delta(:) = 0;
+    z{:, {'dCDi','dCL','dCDmin','dCD','dCN','dCA'}} = 0;
+
+    fullTable = sortrows([fullTable; z], {'Mach','Delta','Alpha'});
+
+end
+
+function [noFinsData, withFinsData] = flipRocket(noFinsData, withFinsData)
+m = noFinsData;
+m.Alpha = -m.Alpha;
+m.CLPower_Off   = -m.CLPower_Off;
+m.CLPower_On    = -m.CLPower_On; 
+m.CNPower_Off   = -m.CNPower_Off; 
+m.CNPower_On   = -m.CNPower_On; 
+% rest are unchanged
+m = m(m.Alpha ~= 0, :);   % keep the original α = 0 rows only once
+noFinsData = sortrows([noFinsData; m], {'Mach','Alpha'});
+
+m = withFinsData;
+m.Alpha = -m.Alpha;
+m.CLPower_Off   = -m.CLPower_Off;
+m.CLPower_On    = -m.CLPower_On; 
+m.CNPower_Off   = -m.CNPower_Off; 
+m.CNPower_On   = -m.CNPower_On; 
+m.CNalpha_0To4Deg__perRad_ = -m.CNalpha_0To4Deg__perRad_;
+% rest are unchanged
+m = m(m.Alpha ~= 0, :);   % keep the original α = 0 rows only once
+withFinsData = sortrows([withFinsData; m], {'Mach','Alpha'});
 end
 
 
@@ -99,4 +128,26 @@ function gridOut = interpGrid(dataX, dataY, dataZ, xSamples, ySamples)
 
     [Xq, Yq] = meshgrid(xSamples, ySamples);
     gridOut = interp2(xUnique, yUnique, gridValues, Xq, Yq);
+end
+
+% ------------------------------------------------------------------
+% interpGrid: pivot scattered (dataX, dataY, dataW) samples into a
+% regular grid over unique dataX/dataY values, then bilinearly
+% interpolate that grid at (xSamples, ySamples).
+% ------------------------------------------------------------------
+function gridOut = interpGrid3D(dataX, dataY, dataW, dataZ, xSamples, ySamples, wSamples)
+xUnique = unique(dataX);
+yUnique = unique(dataY);
+wUnique = unique(dataW);
+
+gridValues = nan(numel(yUnique), numel(xUnique), numel(wUnique));
+for i = 1:height(dataX)
+    row = yUnique == dataY(i);
+    col = xUnique == dataX(i);
+    layer = wUnique == dataW(i);
+    gridValues(row, col, layer) = dataZ(i);
+end
+
+[Xq, Yq, Wq] = meshgrid(xSamples, ySamples, wSamples);
+gridOut = interp3(xUnique, yUnique, wUnique, gridValues, Xq, Yq, Wq);
 end
