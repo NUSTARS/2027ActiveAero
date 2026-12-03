@@ -58,7 +58,7 @@ for k = 1:numel(varargin)
     end
 end
 
-repoRoot = fileparts(fileparts(mfilename('fullpath')));
+repoRoot = fileparts(fileparts(fileparts(mfilename('fullpath'))));
 if isempty(csvArg)
     csvArg = fullfile(repoRoot, 'results', 'simData.csv');
 end

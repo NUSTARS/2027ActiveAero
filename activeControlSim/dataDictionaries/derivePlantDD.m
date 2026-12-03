@@ -34,8 +34,8 @@ P.aeroParams.controlBreakpoints_deg = aeroTables.controlPoints;
 P.aeroParams.CpBase_m = in2m.*aeroTables.CpBase + P.aeroParams.CpBaseShift_m;
 P.aeroParams.CaBase_na = P.aeroParams.bodyScale_na.*aeroTables.CaBase;
 P.aeroParams.CnBase_na = P.aeroParams.bodyScale_na.*aeroTables.CnBase;
-CnFinRaw_na = aeroTables.CnFinControl;
-CaFinRaw_na = aeroTables.CaFinControl;
+CnFinRaw_na = aeroTables.CnFin;
+CaFinRaw_na = aeroTables.CaFin;
 
 % Rescale AoA/control inputs (tables are ndgrid-ordered: mach x aoa x control;
 % linear extrapolation so input scales > 1 don't produce NaN at the edges)

@@ -73,7 +73,7 @@ aeroTables.CpFull   = CpFull;
 
 % Resolve from this script's location (activeControlSim/scripts) so it works
 % regardless of MATLAB's current folder.
-outFile = fullfile(fileparts(fileparts(mfilename('fullpath'))), 'dataDictionaries', 'aeroTables.mat');
+outFile = fullfile(fileparts(fileparts(fileparts(mfilename('fullpath')))), 'dataDictionaries', 'aeroTables.mat');
 save(outFile, "aeroTables")
 fprintf('Saved %s\n', outFile);
 

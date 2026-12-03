@@ -10,7 +10,7 @@
 %
 %   Each matFile must contain an `out` variable, e.g. as saved by
 %   scripts/runModel.m (results/simResults.mat). Uses the same
-%   scripts/helpers/extractSimRun.m data extraction as
+%   scripts/plotting/extractSimRun.m data extraction as
 %   plotRocketTrajectory.m, so both stay in sync with the model's
 %   logging structure.
 %
@@ -54,7 +54,7 @@
 %     plotRocketTrajectory.m's windows).
 
 % =============================================================== CONFIG
-resultsDir    = fullfile(fileparts(fileparts(mfilename('fullpath'))), 'results');
+resultsDir    = fullfile(fileparts(fileparts(fileparts(mfilename('fullpath')))), 'results');
 matFiles      = {};        % {} = use `out` already in the workspace; bare names resolve against resultsDir, .mat optional
 fps           = 10;
 playbackSpeed = 0.25;

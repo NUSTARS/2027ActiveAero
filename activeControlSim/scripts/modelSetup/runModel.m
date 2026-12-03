@@ -45,7 +45,7 @@ if exist('simInput', 'var')
     simInput.PostSimFcn = [];
 end
 
-repoRoot = fileparts(fileparts(mfilename('fullpath')));
+repoRoot = fileparts(fileparts(fileparts(mfilename('fullpath'))));
 run(fullfile(repoRoot, 'setupPaths.m'));
 
 fprintf('Building data dictionaries...\n');
