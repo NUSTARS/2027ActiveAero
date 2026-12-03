@@ -17,6 +17,7 @@
 %   Any test step you add to the model shows up in the nominal run and the
 %   snapshots after it -- disable it before running this.
 
+buildDataDictionaries;
 mdl = "activeControlSim";
 load_system(mdl);
 

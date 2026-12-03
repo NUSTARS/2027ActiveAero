@@ -1,37 +1,52 @@
-%LINEARIZESYSTEM  Open-loop plant TF (fin combination -> body rate) at
-%   several operating points along the coast phase, picked by airspeed.
+%STABILITYANALYSIS  Gain and phase margins of the roll, pitch and yaw
+%   control loops at several airspeeds along the coast phase.
 %
-%   1. Runs the model once to get airspeed vs time.
+%   Run runModel first: this reads results/simResults.mat.
+%
+%   1. Loads the latest saved run to get airspeed vs time.
 %   2. Finds the coast-phase time (after max speed, before apogee) where
 %      the airspeed equals each value in velList_mps.
-%   3. Linearizes at all of those snapshot times in one go, with the loop
-%      opened at the servo output (controller doesn't act).
-%   4. Splits off the slow trajectory modes and reduces each TF to the
-%      short-period pair, then tabulates wn / zeta / gain vs airspeed.
+%   3. Linearizes the model at those times. The linearizer runs its own sim
+%      with the current parameters, so new gains take effect without
+%      rerunning runModel.
+%   4. Tabulates the margins of the inner (rate) and outer (attitude) loops.
+%   5. Plots the Bode diagrams, one figure per axis.
+%   6. Plots the saved run's deflection commands, with a dot at each
+%      linearization point.
 %
 %   Leaves in the workspace:
-%     results  table: airspeed, time, Mach, qbar, wn, zeta, DC gain
-%     Tfull    cell, full linear TF at each point (all states)
-%     Tred     cell, reduced (nRed-order) short-period TF at each point
+%     results  table: loop, axis, airspeed, gain margin, phase margin, crossover
+%     Lfast    {nPts x nAxes} inner-loop transfer functions (slow plant modes removed)
+%     Lol      {nPts x nAxes} outer-loop transfer functions
 %
-%   Any test step you add to the model shows up in the nominal run and the
-%   snapshots after it -- disable it before running this.
+%   NOTES
+%     - Rerun runModel after changing things like the motor or mass: the
+%       snapshot times come from the saved run.
+%     - The margins leave out the servo backlash (see BlockSubstitutions).
+%     - Any test step you add to the model shows up in the snapshots after
+%       it -- disable it before running this.
 
+buildDataDictionaries; 
 mdl = "activeControlSim";
 load_system(mdl);
 
 velList_mps = [275 250 200 100 50];
-outAxis     = 3;                        % body-rate output: 1 = p, 2 = q, 3 = r
-outLabel    = 'r';
-v           = [0; 1; 0; -1];            % fin combination [deg]: fins 2 & 4 -> yaw
-nRed        = 2;                        % reduced model order (short-period pair)
 
-inPt  = mdl + "/Plant/Servo Model/1";                            % control_deg after servo
-outPt = mdl + "/Plant/Equatons of Motion/6DOF (Quaternion)/7";   % wBdy_rps
+axisNames = ["Roll", "Pitch", "Yaw"];
+nAxes     = numel(axisNames);
+errILPts    = mdl + "/Controller/innerLoop/calcErrorInnerLoop/" + ["3", "1", "2"]; % pError, qError, rError [rad/s]
+errOLPts    = mdl + "/Controller/outerLoop/calcErrorOuterLoop/" + ["3", "1", "2"]; % phiError, thetaError, psiError [rad]
+finPt = mdl + "/Controller/2"; % fin commands [deg], where the loop is split into controller and plant
+loopConnectPt = mdl + "/Controller/outerLoop/1"; % outerLoop_bus (body-rate commands)
 
-% ---- 1. Nominal run -> airspeed history -------------------------------
-fprintf('Running nominal sim for the airspeed history...\n');
-nominal = sim(mdl);
+% ---- 1. Latest saved run (from runModel) -> airspeed history ----------
+repoRoot    = fileparts(fileparts(fileparts(mfilename('fullpath'))));
+resultsFile = fullfile(repoRoot, 'results', 'simResults.mat');
+if ~isfile(resultsFile)
+    error('stabilityAnalysis:noResults', '%s not found -- run runModel first.', resultsFile);
+end
+saved   = load(resultsFile, 'out');
+nominal = saved.out;
 env  = nominal.simout.plant_bus.enviroment_bus;   % 'enviroment' spelling matches the bus
 tEnv = env.airspeed_mps.Time;
 Vair = vecnorm(tsData_local(env.airspeed_mps), 2, 2);
@@ -61,113 +76,115 @@ if nPts == 0
 end
 
 % ---- 3. Linearize at every snapshot in one sim ------------------------
-sllin = slLinearizer(mdl, [inPt, outPt]);
-sllin.OperatingPoints = tSnap;
-Tall = getIOTransfer(sllin, inPt, outPt, inPt);   % [3 x 4 x nPts], loop opened at the input
+% Inner loops: split at the fin commands, with the outer loops opened.
+%   C = rate error -> fin commands (controller)
+%   G = fin commands -> rate error (servo, plant, sensors, nav)
+s2 = slLinearizer(mdl, [errILPts, errOLPts, loopConnectPt, finPt]);
+s2.OperatingPoints    = tSnap;
+% Backlash linearizes to zero gain inside its deadband, and Sqrt has infinite
+% slope at zero, so replace both with fixed gains.
+s2.BlockSubstitutions = [ ...
+    struct('Name', char(mdl + "/Plant/Servo Model/Backlash"), 'Value', eye(4)); ...
+    struct('Name', char(mdl + "/Navigation/Navigation/deadReckoning/Sqrt"), 'Value', 50)];
+s2.Options.SampleTime = 0.01;                        % [s] C and G need the same sample time
 
-% ---- 4. Short-period model at each point ------------------------------
-Tfull = cell(nPts, 1);
-Tred  = cell(nPts, 1);
-[wn, zeta, dcGain] = deal(nan(nPts, 1));
-for k = 1:nPts
-    Tk = minreal(Tall(outAxis, :, k) * v, [], false);
-    Tfull{k} = Tk;
+openPts = [finPt, loopConnectPt];
+% The linearizer still test-nudges the Sqrt block before swapping it out, so
+% hide that one warning while it runs.
+warnState = warning('off', 'Simulink:blocks:BmathSqrtOfNegativeNumber');
+C = getIOTransfer(s2, errILPts, finPt, openPts);       % [4 fins x 3 axes x nPts]
+G = getIOTransfer(s2, finPt, errILPts, openPts);       % [3 axes x 4 fins x nPts]
 
-    % Short period = highest-frequency oscillatory pair. Split everything
-    % well below it off (slow trajectory/attitude modes, some unstable),
-    % then reduce what's left.
-    p  = pole(Tk);
-    pc = p(imag(p) > 1e-6);
-    if isempty(pc)
-        warning('linearizeSystem:noOsc', 'No oscillatory mode at %.0f m/s.', velList_mps(k));
-        continue
+Lfast = cell(nPts, nAxes);
+for a = 1:nAxes
+    for k = 1:nPts
+        [~, Gfast] = freqsep(G(a,:,k), 0.5);         % drop plant modes below 0.5 rad/s
+        Lfast{k,a} = -Gfast * C(:,a,k);              % minus: G already includes the error's minus sign
     end
-    wSp = max(abs(pc));
-    [~, Tfast] = freqsep(Tk, wSp / 4);
-    Tred{k} = balred(Tfast, nRed);
-
-    [wnk, zk] = damp(Tred{k});
-    [~, j] = max(wnk .* (zk < 1));              % the oscillatory pair
-    wn(k)     = wnk(j);
-    zeta(k)   = zk(j);
-    dcGain(k) = dcgain(Tred{k});
 end
 
-Mach    = interp1(tEnv, aSnd, tSnap(:)).^-1 .* velList_mps(:);
-qbar_Pa = 0.5 * interp1(tEnv, rho, tSnap(:)) .* velList_mps(:).^2;
-results = table(velList_mps(:), tSnap(:), Mach, qbar_Pa, wn, zeta, rad2deg(dcGain), ...
-    'VariableNames', {'airspeed_mps', 't_s', 'Mach', 'qbar_Pa', 'wn_rps', 'zeta', ...
-                      ['dcGain_' outLabel '_degps_per_deg']});
-fprintf('\nFin combination %s deg -> %s, loop opened at the servo output:\n', mat2str(v.'), outLabel);
-disp(results)
-
-% One row per operating point: num/den as [1 x nRed+1] coefficient rows
-% (tfdata pads num to den's length), sorted by qbar so the column can be
-% used directly as lookup-table breakpoints. Points with no oscillatory
-% mode (empty Tred) are left out.
-iOk = find(~cellfun(@isempty, Tred));
-num = zeros(numel(iOk), nRed + 1);
-den = zeros(numel(iOk), nRed + 1);
-for i = 1:numel(iOk)
-    [n, d] = tfdata(tf(Tred{iOk(i)}), 'v');
-    num(i, :) = n;
-    den(i, :) = d;
+% Outer loops: opened at one attitude error at a time, everything else closed.
+% No freqsep here, the attitude response is itself a slow mode.
+Lol = cell(nPts, nAxes);
+for a = 1:nAxes
+    T = getLoopTransfer(s2, errOLPts(a), -1);
+    for k = 1:nPts, Lol{k,a} = T(:,:,k); end
 end
-plantTable = table(qbar_Pa(iOk), velList_mps(iOk).', num, den, ...
-    'VariableNames', {'dynPressure_Pa', 'airspeed_mps', 'num', 'den'});
-plantTable = sortrows(plantTable, 'dynPressure_Pa');
-
-outFile = fullfile(fileparts(fileparts(mfilename('fullpath'))), 'dataDictionaries', 'plantTable.mat');
-save(outFile, "plantTable")
-fprintf('Saved %s\n', outFile);
+warning(warnState);
 
 
-for k = 1:nPts
-    if isempty(Tred{k}), continue, end
-    [num, den] = tfdata(Tred{k}, 'v');
-    fprintf('%4.0f m/s (t = %5.2f s):  %s(s) = (%s) / (%s)   [rad/s per unit combination]\n', ...
-        velList_mps(k), tSnap(k), outLabel, poly2str_local(num), poly2str_local(den));
-end
-
-% ---- Plots ------------------------------------------------------------
-names = compose('%.0f m/s', velList_mps(:));
-ok = ~cellfun(@isempty, Tred);
-
-figure('Name', 'Short-period step responses');
-hold on; grid on
-tStepPlot = (0:0.001:3)';
-for k = find(ok).'
-    plot(tStepPlot, rad2deg(step(Tred{k}, tStepPlot)), 'DisplayName', names{k});
-end
-xlabel('time after step [s]'); ylabel([outLabel ' [deg/s] per unit combination']);
-title('Reduced plant step response vs airspeed'); legend('Location', 'best');
-
-figure('Name', 'Short-period Bode');
-bodeplot(Tred{ok});
-legend(names(ok), 'Location', 'best'); grid on
-
-figure('Name', 'Short-period parameters vs airspeed');
-subplot(3, 1, 1); plot(velList_mps, wn, 'o-'); grid on; ylabel('\omega_n [rad/s]');
-subplot(3, 1, 2); plot(velList_mps, zeta, 'o-'); grid on; ylabel('\zeta');
-subplot(3, 1, 3); plot(velList_mps, rad2deg(dcGain), 'o-'); grid on;
-ylabel('DC gain [deg/s per deg]'); xlabel('airspeed [m/s]');
-
-clear velList_mps env tEnv Vair aSnd rho iMax iApo Vc ia tc keep p pc wSp Tfast wnk zk j k tStepPlot ok names num den iOk i n d
-
-% ======================================================================
-function s = poly2str_local(c)
-    % polynomial coefficients -> 'a s^2 + b s + c', leading zeros dropped
-    c = c(find(abs(c) > 1e-12, 1):end);
-    n = numel(c) - 1;
-    terms = strings(1, numel(c));
-    for i = 1:numel(c)
-        p = n - i + 1;
-        if p == 0,     terms(i) = sprintf('%.4g', c(i));
-        elseif p == 1, terms(i) = sprintf('%.4g s', c(i));
-        else,          terms(i) = sprintf('%.4g s^%d', c(i), p);
+% ---- 4. Margins at the main crossover ---------------------------------
+loopNames = ["Inner", "Outer"];
+loops     = {Lfast, Lol};
+wMin      = [1, 0.5];                   % [rad/s] ignore slow crossovers, per loop
+nLoops    = numel(loopNames);
+[GM_dB, PM_deg, wc_rps] = deal(nan(nPts, nAxes, nLoops));
+for l = 1:nLoops
+    for a = 1:nAxes
+        for k = 1:nPts
+            [GM_dB(k,a,l), PM_deg(k,a,l), wc_rps(k,a,l)] = margins_local(loops{l}{k,a}, wMin(l));
         end
     end
-    s = strjoin(terms, ' + ');
+end
+[kk, aa, ll] = ndgrid(1:nPts, 1:nAxes, 1:nLoops);
+results = table(reshape(loopNames(ll(:)), [], 1), reshape(axisNames(aa(:)), [], 1), reshape(velList_mps(kk(:)), [], 1), ...
+    GM_dB(:), PM_deg(:), wc_rps(:), 'VariableNames', {'loop', 'axis', 'airspeed_mps', 'GM_dB', 'PM_deg', 'wc_rps'})
+
+% ---- 5. Margin plots: one figure per axis, inner loop left, outer right
+plotRange = {[0.1 300], [0.5 100]};     % [rad/s] per loop
+for a = 1:nAxes
+    fig = figure('Name', axisNames(a) + " loop margins");
+    tBode = tiledlayout(fig, 1, nLoops, 'TileSpacing', 'compact', 'Padding', 'compact');
+    for l = 1:nLoops
+        sys = loops{l}(:,a);
+        for k = 1:nPts, sys{k}.InputName = ''; sys{k}.OutputName = ''; end   % drop the long From/To labels
+        bp = bodeplot(tBode, sys{:}, num2cell(plotRange{l}));
+        bp.Layout.Tile = l;
+        bp.PhaseMatchingEnabled   = true;               % keep the curves on the same 360 deg branch
+        bp.PhaseMatchingFrequency = 1;
+        bp.PhaseMatchingValue     = -90;
+        bp.Characteristics.AllStabilityMargins.Visible = 'on';
+        bp.XLimits = plotRange{l};
+        bp.Title.String = axisNames(a) + " " + lower(loopNames(l)) + " loop";
+        grid(bp, 'on');
+        legend(bp, compose('%.0f m/s: GM %.1f dB, PM %.1f deg', velList_mps(:), GM_dB(:,a,l), PM_deg(:,a,l)), 'Location', 'southwest');
+    end
+end
+
+% ---- 6. Deflection commands (before fin mapping), dots = linearization points
+figure('Name', 'Linearization points', 'Color', 'w');
+tCmd = tiledlayout(nAxes, 1, 'TileSpacing', 'compact', 'Padding', 'compact');
+ptColors = lines(nPts);                 % same colors as the margin plots
+for a = 1:nAxes
+    cmd  = nominal.simout.controller_bus.innerLoop_bus.(lower(axisNames(a)) + "InnerLoop_bus").control_deg;
+    tCtl = cmd.Time;
+    dCmd = tsData_local(cmd);
+    [~, iSnap] = min(abs(tCtl - tSnap), [], 1);
+
+    ax = nexttile(tCmd); hold(ax, 'on'); grid(ax, 'on');
+    plot(ax, tCtl, dCmd, '-', 'Color', [0.5 0.5 0.5], 'LineWidth', 1.2);
+    hDot = gobjects(nPts, 1);
+    for k = 1:nPts
+        hDot(k) = plot(ax, tSnap(k), dCmd(iSnap(k)), 'o', 'MarkerSize', 7, ...
+            'MarkerFaceColor', ptColors(k,:), 'MarkerEdgeColor', 'k');
+    end
+    title(ax, axisNames(a)); ylabel(ax, 'command [deg]');
+    if a == nAxes, xlabel(ax, 'Time [s]'); end
+end
+lgd = legend(hDot, compose('%.0f m/s', velList_mps(:)), 'Orientation', 'horizontal');
+lgd.Layout.Tile = 'north';
+
+% ======================================================================
+function [gm, pm, wc] = margins_local(L, wMin)
+    % smallest gain [dB] and phase [deg] margin above wMin, like margin()
+    [gm, pm, wc] = deal(nan);
+    m  = allmargin(L);
+    g  = 20*log10(m.GainMargin(m.GMFrequency > wMin));
+    iP = find(m.PMFrequency > wMin);
+    [~, iG] = min(abs(g));
+    if ~isempty(iG), gm = g(iG); end
+    [~, j] = min(abs(m.PhaseMargin(iP)));
+    if ~isempty(j), pm = m.PhaseMargin(iP(j)); wc = m.PMFrequency(iP(j)); end
 end
 
 % ======================================================================
