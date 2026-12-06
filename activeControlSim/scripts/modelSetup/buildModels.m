@@ -4,7 +4,7 @@ sharedSymbol = 'rtCP_pooled_JIXvzcabvSoM';
 
 % Resolve project paths from this script's location, not the MATLAB current folder.
 scriptDir = fileparts(mfilename('fullpath'));
-projectRoot = fileparts(scriptDir);
+projectRoot = fileparts(fileparts(scriptDir));
 modelsDir = fullfile(projectRoot, 'models');
 if ~isfolder(modelsDir)
     error('Cannot locate models directory relative to buildModels.m: %s', modelsDir);

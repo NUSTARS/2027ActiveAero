@@ -57,7 +57,7 @@
 matFile      = 'monteCarloResults';   % bare names resolve against resultsDir, .mat optional
 matFile2     = '';                    % second run to overlay; '' = single run
 runLabels    = {};                    % legend names, e.g. {'baseline', 'new fins'}; {} = file names
-resultsDir   = fullfile(fileparts(fileparts(mfilename('fullpath'))), 'results');
+resultsDir   = fullfile(fileparts(fileparts(fileparts(mfilename('fullpath')))), 'results');
 alpha        = 0.05;
 outputNames  = {};
 nTop         = 15;

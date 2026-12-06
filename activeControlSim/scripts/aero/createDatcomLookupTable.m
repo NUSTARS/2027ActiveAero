@@ -5,12 +5,15 @@
 
 noFinsPath   = 'stardust-nofins-11-19.CSV';   % airframe without fins
 withFinsPath = 'stardust-11-19.CSV'; % airframe with fins
-tabsPath = 'datcom.out'; % datcom data for tabs
+tabsPathPos = '11-19-posdelta.out'; % datcom data for tabs
+tabsPathNeg = '11-19-negdelta.out'; % datcom data for tabs
 
 % --- Grid sample points for output tables ---
 noFinsData   = readtable(noFinsPath);
 withFinsData = readtable(withFinsPath);
-[~, fullData] = parseDatcomOut(tabsPath);
+[~, tabDataPos] = parseDatcomOut(tabsPathPos);
+[~, tabDataNeg] = parseDatcomOut(tabsPathNeg);
+fullData = sortrows([tabDataPos; tabDataNeg], {'Mach','Delta','Alpha'});
 
 [noFinsData, withFinsData] = flipRocket(noFinsData, withFinsData);
 fullData = flipTabs(fullData);

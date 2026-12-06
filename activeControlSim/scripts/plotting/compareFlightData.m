@@ -47,7 +47,7 @@ function stats = compareFlightData(varargin)
 
 
 % ------------------------------------------------------- parse arguments
-repoRoot = fileparts(fileparts(mfilename('fullpath')));
+repoRoot = fileparts(fileparts(fileparts(mfilename('fullpath'))));
 matFile = fullfile(repoRoot, 'results', 'simResults.mat');
 csvFile = fullfile(repoRoot, 'data', 'FL000006.csv');
 
