@@ -14,7 +14,8 @@ accRate_Hz = 100;
 
 % scale factor and coupling matrix measuring the components of the body
 % specific force along other axes
-accScaleCoupling_na = [0 0 0; 0 0 0; 0 0 0];
+%accScaleCoupling_na = [0 0.01 0.02; 0.05 0 0.02; 0.02 0.01 0];
+accScaleCoupling_na = [0 0.00 0.00; 0.00 0 0.00; 0.00 0.00 0];
 
 % noise density for random white noise (not gauss markov)
 accnoiseDensity_microgpsqHz = [75, 75, 75];
@@ -55,7 +56,8 @@ gyroRate_Hz = 100; % [Hz]
 gyroSigmaBias_degphr = [100, 100, 100];
 
 % scale factor and coupling matrix measuring the components of the body
-gyroScaleCoupling_na = [0 0 0; 0 0 0; 0 0 0];
+%gyroScaleCoupling_na = [0 0.01 0.02; 0.05 0 0.02; 0.02 0.01 0];
+gyroScaleCoupling_na = [0 0.00 0.00; 0.00 0 0.00; 0.00 0.00 0];
 
 % scaling factor for gauss markov
 S.sensorParams.gyroMarkovGain_na = 0.99995;

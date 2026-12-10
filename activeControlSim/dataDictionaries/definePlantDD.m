@@ -17,13 +17,13 @@ P.vehicleParams.inertia_kgm2 = diag([0.053, 8.41, 8.41]); % [kg*m^2]
 P.simParams.dt_s = 1/100; % [s] Simulation time step
 
 %% ICs
-P.icParams.velBdy_mps  = [0.001, 0, 0];   % [m/s]
+P.icParams.velBdy_mps  = [0.001, 0.1, 0.2];   % [m/s]
 P.icParams.rateBdy_rps = [0, 0, 0];      % [rad/s]
 P.icParams.posNed_m    = [0, 0, 0];      % [m]
 
 % Rail angle. icParams.eul_rad is derived from this in derivePlantDD.m.
-P.icParams.eulIC_rad = [0.0, 0.01, 0.0];
-%P.icParams.eulIC_rad = [-0.5395 0.2640 0.2240];   % [rad], [roll pitch yaw] (3-2-1), in the rotated frame (not bdy or NED)
+%P.icParams.eulIC_rad = [0.0, 0.01, 0.0];
+P.icParams.eulIC_rad = [-0.5395 0.2640 0.2240];   % [rad], [roll pitch yaw] (3-2-1), in the rotated frame (not bdy or NED)
 
 %% Enviornment
 P.envParams.gravityNed_mps2 = [0, 0, 9.81];   % [m/s^2]
