@@ -14,6 +14,17 @@ in2m = 1/39.37;
 % Motor Thrust
 P.motorParams.thrust = P.motorParams.thrustScaling_na.*P.motorParams.thrustData(:,2);
 
+% Mass and inertia
+P.varMassParams.mass = P.varMassParams.massScaling_na.*P.varMassParams.massData(:,2);
+P.varMassParams.longInertia = P.varMassParams.inertiaScaling_na.*P.varMassParams.inertiaData(:,2);
+P.varMassParams.rotInertia = P.varMassParams.inertiaScaling_na.*P.varMassParams.inertiaData(:,3);
+
+% Initial mass
+P.varMassParams.mass0 = P.varMassParams.mass(1);
+P.varMassParams.longInertia0 = P.varMassParams.longInertia(1);
+P.varMassParams.rotInertia0 = P.varMassParams.rotInertia(1);
+
+
 % Initial attitude: eulIC_rad is [roll pitch yaw] (3-2-1) in the rotated
 % (launch) frame, where a vertical rocket is ~0; rotate by 90deg about Y
 % into NED. q_bodyNED = q_launchNED (x) q_bodyLaunch -- quatmultiply(a,b)

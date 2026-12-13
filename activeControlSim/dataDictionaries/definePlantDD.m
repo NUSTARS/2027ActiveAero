@@ -26,7 +26,7 @@ P.icParams.posNed_m    = [0, 0, 0];      % [m]
 P.icParams.eulIC_rad = [0.0, 0.1, 0.0];
 %P.icParams.eulIC_rad = [-0.5395 0.2640 0.2240];   % [rad], [roll pitch yaw] (3-2-1), in the rotated frame (not bdy or NED)
 
-%% Enviornment
+%% Environment
 P.envParams.gravityNed_mps2 = [0, 0, 9.81];   % [m/s^2]
 % assuming these won't change enough to make a significant difference
 % geodetic lon and lat
@@ -48,6 +48,21 @@ P.motorParams.startUpDelay = 20; % [s] Motor start up delay
 P.motorParams.thrustData = readmatrix(P.motorParams.thrustDataFile);
 P.motorParams.time = P.motorParams.thrustData(:,1);
 P.motorParams.thrustScaling_na = 1.0;
+
+% Mass parameters
+P.varMassParams.massDataFile = 'massM2500.csv';
+P.varMassParams.startUpDelay = 20;
+P.varMassParams.massData = readmatrix(P.varMassParams.massDataFile);
+P.varMassParams.time = P.varMassParams.massData(:,1);
+P.varMassParams.massScaling_na = 1.0;
+
+% Inertia parameters
+P.varMassParams.inertiaDataFile = 'inertiaM2500.csv';
+P.varMassParams.startUpDelay = 20;
+P.varMassParams.inertiaData = readmatrix(P.varMassParams.inertiaDataFile);
+P.varMassParams.time = P.varMassParams.inertiaData(:,1);
+P.varMassParams.inertiaScaling_na = 1.0;
+
 
 
 %% Aero Lookup Tables
