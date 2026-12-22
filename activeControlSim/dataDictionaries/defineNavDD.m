@@ -43,9 +43,6 @@ N.navParams.lat_deg = 32.000507;
 N.navParams.groundAlt_m = 182;
 N.navParams.date_y = decyear('01-September-2026','dd-mmm-yyyy');
 
-XYZ = wrldmagm(N.navParams.lon_deg, N.navParams.lat_deg, N.navParams.groundAlt_m, N.navParams.date_y);
-N.navParams.B_NED_nT= XYZ;
-
-N.navParams.velBdyRef_mps = [1 0 0];
+N.navQUEST.weights = [0.5 0.5];
 
 end
