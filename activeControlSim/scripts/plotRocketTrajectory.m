@@ -41,18 +41,10 @@
 %       innerLoop_bus.{pitch,yaw,roll}InnerLoop_bus
 %         control_deg, controlMoment_Nm, rateLimted_b, saturated_b
 %
-%   QUEST (optional)
-%     extractSimRun is expected to return run.qQuest_na, an Nx4
-%     scalar-first quaternion (body<-NED) from the QUEST attitude
-%     solution. If the field is missing or all NaN, the QUEST traces are
-%     simply skipped. NaN samples (QUEST invalid / not running) leave
-%     gaps in the plot.
-%
 %   OUTPUT
 %     Figure 101: States (position/velocity/tilt&roll/AoA/omega/quaternions),
 %                 each vector component split into its own subplot, grouped
-%                 into a 2x3 layout. Quaternion plots show actual (solid),
-%                 nav (dashed) and QUEST (dotted).
+%                 into a 2x3 layout.
 %     Figure 102: Trajectory
 %     Figure 104: Controller Evaluation -- one column per axis (Pitch/
 %                 Yaw/Roll), one row per quantity (Euler angle, outer-
@@ -85,7 +77,7 @@
 %       which need NED.
 
 % =============================================================== CONFIG
-resultsDir  = fullfile(fileparts(fileparts(mfilename('fullpath'))), 'results');
+resultsDir  = fullfile(fileparts(fileparts(fileparts(mfilename('fullpath')))), 'results');
 matFiles    = {'simResults'};   % {} = use `out` already in the workspace; bare names resolve against resultsDir, .mat optional
 numFrames   = 5;
 bodyScale   = [];
@@ -126,9 +118,6 @@ end
 runColors = {[0 0.4470 0.7410], [0.8500 0.3250 0.0980]};   % blue, orange, per run
 noseColor = 'r';                                            % fixed across runs
 velColor  = [0 0.6 0];                                       % fixed across runs
-
-% Does the first run carry a usable QUEST solution? (Drives the legend.)
-hasQuest = questAvailable_local(runs{1});
 
 % ========================================================= STATES WINDOW
 fig1 = figure(101); clf(fig1); set(fig1,'Name','States','Color','w');
@@ -186,26 +175,6 @@ for k = 1:numel(runs)
         plot(axQuat(j), r.t, r.q_na(:,j), '-', 'Color', c, 'LineWidth', 1.2);
         plot(axQuat(j), r.t, r.qEst_na(:,j), '--', 'Color', c, 'LineWidth', 1.2);
     end
-
-    % QUEST attitude solution (dotted). q and -q are the same rotation,
-    % so flip each sample into the hemisphere of the true quaternion
-    % before plotting; otherwise sign flips show up as fake jumps.
-    if questAvailable_local(r)
-        qQ  = r.qQuest_na;
-        sgn = sign(sum(qQ .* r.q_na, 2));
-        sgn(sgn == 0 | isnan(sgn)) = 1;
-        qQ  = qQ .* sgn;
-        for j = 1:4
-            plot(axQuat(j), r.t, qQ(:,j), ':', 'Color', c, 'LineWidth', 1.6);
-        end
-    end
-end
-
-% Line styles are shared across runs/components, so explain them once.
-if hasQuest
-    legend(axQuat(1), {'Actual','Nav','QUEST'}, 'Location','best');
-else
-    legend(axQuat(1), {'Actual','Nav'}, 'Location','best');
 end
 
 % Combined run color key, shown once for the whole figure rather than
@@ -526,12 +495,6 @@ linkaxes([axAccBias, axGyroBias, axBiasMode], 'x');
 addColorKeyLegend_local(runs, runColors);
 
 % ======================================================================
-function tf = questAvailable_local(r)
-    % True if the run struct carries a usable QUEST quaternion.
-    tf = isfield(r, 'qQuest_na') && ~isempty(r.qQuest_na) && ~all(isnan(r.qQuest_na(:)));
-end
-
-% ======================================================================
 function axArr = makeGroup_local(tOuter, tileIdx, n, groupTitle, compLbls, yLbl)
     % Build a nested 1-column tiledlayout inside outer tile `tileIdx`,
     % with one subplot per component in `compLbls` -- occupies the exact
@@ -648,3 +611,5 @@ function p = resolveMatFile_local(name, resultsDir)
         'Could not find ''%s'' -- tried it as-is, with .mat appended, and under %s.', ...
         name, resultsDir);
 end
+
+

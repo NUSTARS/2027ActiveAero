@@ -28,8 +28,8 @@ CONFIG = {
     'autocodePlantParams', {@definePlantDD, @defineSensorDD, @defineBusDD}, {'models/autocodePlant.slx'}, {}
 };
 
-repoRoot = fileparts(fileparts(mfilename('fullpath')));
-addpath(fullfile(repoRoot, 'scripts', 'helpers'));
+repoRoot = fileparts(fileparts(fileparts(mfilename('fullpath'))));
+addpath(fullfile(repoRoot, 'scripts', 'monteCarlo'), fullfile(repoRoot, 'scripts', 'plotting'));
 addpath(fullfile(repoRoot, 'dataDictionaries'));
 
 for i = 1:size(CONFIG,1)
