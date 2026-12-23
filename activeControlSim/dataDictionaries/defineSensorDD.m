@@ -88,7 +88,8 @@ S.sensorParams.gyroSampleTime_s = 1 / gyroRate_Hz;
 %% Magnetometer %%
 
 % Soft iron scale factor and coupling matrix
-magSI = [0.08 0.05 -0.03; 0.04 -0.07 0.02; -0.03 0.02 0.05];
+% magSI = [0.08 0.05 -0.03; 0.04 -0.07 0.02; -0.03 0.02 0.05];
+magSI = eye(3);
 
 % hard iron bias in body
 S.sensorParams.magBiasHIBdy_nT = 1000 * [1.2, -0.8, 0.5];

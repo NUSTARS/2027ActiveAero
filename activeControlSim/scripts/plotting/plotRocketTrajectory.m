@@ -52,12 +52,15 @@
 %                 outer- and inner-loop rate-limit/saturation flags in
 %                 one row).
 %     Figure 105: Attitude Navigation Evaluation -- Pitch/Yaw/Roll
-%                 columns of launch-frame Euler angles and body rates,
-%                 then x/y/z body acceleration (nav estimate vs actual),
-%                 with the nav flight mode along the bottom.
+%                 columns of launch-frame Euler angles and body rates
+%                 (nav estimate vs actual), then the four quaternion
+%                 components (actual vs nav vs QUEST), then the total
+%                 attitude error of nav and QUEST (angle between each
+%                 and the actual orientation).
 %     Figure 106: PVT Navigation Evaluation -- North/East/Up columns of
-%                 position, then velocity (nav estimate vs actual), with
-%                 the nav flight mode along the bottom.
+%                 position, then velocity, then x/y/z body acceleration
+%                 (nav estimate vs actual), with the nav flight mode
+%                 along the bottom.
 %     Figure 107: Bias Estimation Evaluation -- x/y/z columns of
 %                 accelerometer bias, then gyro bias (nav estimate vs
 %                 true bias from sensor_bus.truth_bus), with the nav
@@ -339,11 +342,12 @@ addColorKeyLegend_local(runs, runColors);
 
 % ==================================== ATTITUDE NAVIGATION EVALUATION WINDOW
 % Same Pitch/Yaw/Roll columns as the Controller window: nav estimate vs
-% truth for attitude and body rate, then body-axis acceleration (x/y/z
-% columns, since it has no pitch/yaw/roll mapping), with the flight mode
-% across the bottom.
+% truth for attitude and body rate, then the quaternion components (truth
+% vs nav vs QUEST), with the total attitude error of each estimate across
+% the bottom. The grid is 12 columns wide so rows of 3 and of 4 subplots
+% both fill it.
 fig4 = figure(105); clf(fig4); set(fig4,'Name','Attitude Navigation Evaluation','Color','w');
-tNav = tiledlayout(fig4, 4, 3, 'TileSpacing','compact', 'Padding','compact');
+tNav = tiledlayout(fig4, 4, 12, 'TileSpacing','compact', 'Padding','compact');
 if numel(runs) > 1
     tNav.OuterPosition = [0, 0, 1, 0.93];
 end
@@ -353,28 +357,24 @@ rateLbl3 = {'q','r','p'};   % body rate matching each Pitch/Yaw/Roll column
 axNavEul  = gobjects(1,3);
 axNavRate = gobjects(1,3);
 for j = 1:3
-    axNavEul(j) = nexttile(tNav); hold(axNavEul(j),'on'); grid(axNavEul(j),'on');
+    axNavEul(j) = nexttile(tNav, [1 4]); hold(axNavEul(j),'on'); grid(axNavEul(j),'on');
     title(axNavEul(j), axisLbl3{j});
     if j == 1, ylabel(axNavEul(j), {'Euler','[deg]'}, 'FontSize', 8); end
 end
 for j = 1:3
-    axNavRate(j) = nexttile(tNav); hold(axNavRate(j),'on'); grid(axNavRate(j),'on');
+    axNavRate(j) = nexttile(tNav, [1 4]); hold(axNavRate(j),'on'); grid(axNavRate(j),'on');
     title(axNavRate(j), rateLbl3{j}, 'FontWeight','normal', 'FontSize', 8);
     if j == 1, ylabel(axNavRate(j), {'Angular Rate','[deg/s]'}, 'FontSize', 8); end
 end
-accLbl3  = {'x','y','z'};
-axNavAcc = gobjects(1,3);
-for j = 1:3
-    axNavAcc(j) = nexttile(tNav); hold(axNavAcc(j),'on'); grid(axNavAcc(j),'on');
-    title(axNavAcc(j), accLbl3{j}, 'FontWeight','normal', 'FontSize', 8);
-    if j == 1, ylabel(axNavAcc(j), {'Acceleration','[m/s^2]'}, 'FontSize', 8); end
+axNavQuat = gobjects(1,4);
+for j = 1:4
+    axNavQuat(j) = nexttile(tNav, [1 3]); hold(axNavQuat(j),'on'); grid(axNavQuat(j),'on');
+    title(axNavQuat(j), quatLbl{j}, 'FontWeight','normal', 'FontSize', 8);
+    if j == 1, ylabel(axNavQuat(j), {'Quaternion','[-]'}, 'FontSize', 8); end
 end
-axMode = nexttile(tNav, [1 3]); hold(axMode,'on'); grid(axMode,'on');
-[modeEnums, modeNames] = enumeration('flightMode');
-modeVals = double(modeEnums);
-yticks(axMode, modeVals); yticklabels(axMode, modeNames);
-ylim(axMode, [min(modeVals) - 0.5, max(modeVals) + 0.5]);
-ylabel(axMode, 'Flight Mode', 'FontSize', 8); xlabel(axMode, 'Time [s]');
+axAttErr = nexttile(tNav, [1 12]); hold(axAttErr,'on'); grid(axAttErr,'on');
+title(axAttErr, 'Angle from actual orientation', 'FontWeight','normal', 'FontSize', 8);
+ylabel(axAttErr, {'Attitude Error','[deg]'}, 'FontSize', 8); xlabel(axAttErr, 'Time [s]');
 
 for k = 1:numel(runs)
     r = runs{k};
@@ -386,29 +386,41 @@ for k = 1:numel(runs)
 
         plot(axNavRate(j), r.t, rad2deg(r.omega_body(:,eulerColOf(j))), '-', 'Color', c, 'LineWidth', 1.2);
         plot(axNavRate(j), r.t, rad2deg(r.omegaEst_rps(:,eulerColOf(j))), '--', 'Color', c, 'LineWidth', 1.2);
-
-        plot(axNavAcc(j), r.t, r.acc_body(:,j), '-', 'Color', c, 'LineWidth', 1.2);
-        plot(axNavAcc(j), r.t, r.accEst_mps2(:,j), '--', 'Color', c, 'LineWidth', 1.2);
     end
-    stairs(axMode, r.t, r.flightMode_int, '-', 'Color', c, 'LineWidth', 1.5);
+    for j = 1:4
+        % QUEST is noisy, so draw it first, as a thin pale tint of the run
+        % color, to keep the actual (solid) and nav (dashed) traces readable.
+        hQuest = plot(axNavQuat(j), r.t, r.qQuest_na(:,j), '-', 'Color', 1 - 0.45*(1 - c), 'LineWidth', 0.6);
+        hTrue  = plot(axNavQuat(j), r.t, r.q_na(:,j), '-', 'Color', c, 'LineWidth', 1.2);
+        hNav   = plot(axNavQuat(j), r.t, r.qEst_na(:,j), '--', 'Color', c, 'LineWidth', 1.2);
+        if k == 1 && j == 1, hQuatKey = [hTrue, hNav, hQuest]; end
+    end
+    hQuestErr = plot(axAttErr, r.t, quatAngle_local(r.qQuest_na, r.q_na), '-', 'Color', 1 - 0.45*(1 - c), 'LineWidth', 0.6);
+    hNavErr   = plot(axAttErr, r.t, quatAngle_local(r.qEst_na, r.q_na), '--', 'Color', c, 'LineWidth', 1.2);
+    if k == 1, hErrKey = [hNavErr, hQuestErr]; end
 end
 
 legend(axNavEul(1), {'Actual','Nav'}, 'Location','best');
-linkaxes([axNavEul, axNavRate, axNavAcc, axMode], 'x');
+legend(axNavQuat(1), hQuatKey, {'Actual','Nav','QUEST'}, 'Location','best');
+legend(axAttErr, hErrKey, {'Nav','QUEST'}, 'Location','best');
+linkaxes([axNavEul, axNavRate, axNavQuat, axAttErr], 'x');
 
 addColorKeyLegend_local(runs, runColors);
 
 % ========================================= PVT NAVIGATION EVALUATION WINDOW
 % Same layout as the Attitude Navigation window, but North/East/Up
 % columns of position and velocity (nav estimate vs truth, plot frame),
-% with the flight mode across the bottom.
+% then body-axis acceleration (x/y/z columns), with the flight mode across
+% the bottom.
 fig5 = figure(106); clf(fig5); set(fig5,'Name','PVT Navigation Evaluation','Color','w');
-tPvt = tiledlayout(fig5, 3, 3, 'TileSpacing','compact', 'Padding','compact');
+tPvt = tiledlayout(fig5, 4, 3, 'TileSpacing','compact', 'Padding','compact');
 if numel(runs) > 1
     tPvt.OuterPosition = [0, 0, 1, 0.93];
 end
 
 pvtLbl3 = {'North','East','Up'};
+[modeEnums, modeNames] = enumeration('flightMode');   % also used by the bias figure
+modeVals = double(modeEnums);
 
 axNavPos = gobjects(1,3);
 axNavVel = gobjects(1,3);
@@ -421,6 +433,13 @@ for j = 1:3
     axNavVel(j) = nexttile(tPvt); hold(axNavVel(j),'on'); grid(axNavVel(j),'on');
     title(axNavVel(j), pvtLbl3{j}, 'FontWeight','normal', 'FontSize', 8);
     if j == 1, ylabel(axNavVel(j), {'Velocity','[m/s]'}, 'FontSize', 8); end
+end
+accLbl3  = {'Body x','Body y','Body z'};
+axNavAcc = gobjects(1,3);
+for j = 1:3
+    axNavAcc(j) = nexttile(tPvt); hold(axNavAcc(j),'on'); grid(axNavAcc(j),'on');
+    title(axNavAcc(j), accLbl3{j}, 'FontWeight','normal', 'FontSize', 8);
+    if j == 1, ylabel(axNavAcc(j), {'Acceleration','[m/s^2]'}, 'FontSize', 8); end
 end
 axPvtMode = nexttile(tPvt, [1 3]); hold(axPvtMode,'on'); grid(axPvtMode,'on');
 yticks(axPvtMode, modeVals); yticklabels(axPvtMode, modeNames);
@@ -437,12 +456,15 @@ for k = 1:numel(runs)
 
         plot(axNavVel(j), r.t, r.vel_plot(:,j), '-', 'Color', c, 'LineWidth', 1.2);
         plot(axNavVel(j), r.t, r.velEst_plot(:,j), '--', 'Color', c, 'LineWidth', 1.2);
+
+        plot(axNavAcc(j), r.t, r.acc_body(:,j), '-', 'Color', c, 'LineWidth', 1.2);
+        plot(axNavAcc(j), r.t, r.accEst_mps2(:,j), '--', 'Color', c, 'LineWidth', 1.2);
     end
     stairs(axPvtMode, r.t, r.flightMode_int, '-', 'Color', c, 'LineWidth', 1.5);
 end
 
 legend(axNavPos(1), {'Actual','Nav'}, 'Location','best');
-linkaxes([axNavPos, axNavVel, axPvtMode], 'x');
+linkaxes([axNavPos, axNavVel, axNavAcc, axPvtMode], 'x');
 
 addColorKeyLegend_local(runs, runColors);
 
@@ -587,6 +609,15 @@ function q = quatmult_local(a, b)
     a = repmat(a, n/size(a,1), 1); b = repmat(b, n/size(b,1), 1);
     q = [a(:,1).*b(:,1) - sum(a(:,2:4).*b(:,2:4), 2), ...
          a(:,1).*b(:,2:4) + b(:,1).*a(:,2:4) + cross(a(:,2:4), b(:,2:4), 2)];
+end
+
+% ======================================================================
+function ang_deg = quatAngle_local(a, b)
+    % Angle [deg, 0-180] of the single rotation taking orientation a to b,
+    % row-wise. abs() because q and -q are the same orientation. atan2
+    % form, since acos loses precision near zero error.
+    dq = quatmult_local(quatconj_local(a), b);
+    ang_deg = 2 * atan2d(vecnorm(dq(:,2:4), 2, 2), abs(dq(:,1)));
 end
 
 % ======================================================================

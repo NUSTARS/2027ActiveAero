@@ -97,6 +97,13 @@ B.plant_bus = makeBus_local({
 
 % ------------------------------------------------------------- navigation
 % models/navigation/navigation.slx
+B.questRef_bus = makeBus_local({
+    'NED1_na',    3, 'double'
+    'BDY1_na',    3, 'double'
+    'NED2_na',    3, 'double'
+    'BDY2_na',    3, 'double'
+    });
+
 B.sensorEst_bus = makeBus_local({
     'accBdyEst_mps2',    3, 'double'
     'fBdyEst_mps2',      3, 'double'
@@ -134,6 +141,7 @@ B.filter_bus = makeBus_local({
     'gyroBias_rps',      3, 'double'
     'altitudeBias_m',    1, 'double'
     'llaBias_na',        3, 'double'
+    'gpsValid_b',        1, 'boolean'
 });
 
 B.deadReckoning_bus = makeBus_local({

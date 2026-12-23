@@ -45,9 +45,12 @@ blueRavenVelMisalignment_deg = [0 0.17 1.71];  % velocity, position
 fprintf('Building data dictionaries...\n');
 buildDataDictionaries;
 
-navParams = defineNavDD();
+% A base workspace variable named like a navParams.sldd entry conflicts with it.
+clear navParams
+
+navDefs   = defineNavDD();
 busTypes  = defineBusDD();
-dt_s      = navParams.navControl.dt_s;
+dt_s      = navDefs.navControl.dt_s;
 
 fprintf('Formatting %s...\n', flightFile);
 [sensorData_bus, tEnd_s, flightLog] = flightLogToSensorBus_local(flightFile, dt_s);
@@ -62,7 +65,7 @@ simIn = simIn.setBlockParameter( ...
     sprintf('navUnitTest/From\nWorkspace'), 'Interpolate', 'off', ...
     sprintf('navUnitTest/From\nWorkspace'), 'OutputAfterFinalValue', 'Holding final value');
 simIn = simIn.setVariable('sensorData_bus', sensorData_bus);
-for defs = {navParams, busTypes}
+for defs = {navDefs, busTypes}
     for name = fieldnames(defs{1})'
         simIn = simIn.setVariable(name{1}, defs{1}.(name{1}));
     end
@@ -82,7 +85,7 @@ plotNavComparison(out, flightLog, blueRaven);
 
 clear flightFile blueRavenHrFile blueRavenLrFile blueRavenTimeOffset_s ...
     blueRavenAxisSigns blueRavenMisalignment_deg ...
-    blueRavenVelMisalignment_deg navParams busTypes dt_s tEnd_s simIn defs name
+    blueRavenVelMisalignment_deg navDefs busTypes dt_s tEnd_s simIn defs name
 
 % ======================================================================
 function [bus, tEnd_s, T] = flightLogToSensorBus_local(csvFile, dt_s)

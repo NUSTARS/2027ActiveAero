@@ -4,7 +4,7 @@ function C = defineControllerDD()
 %
 
 %% Guidance (attitude commands)
-C.guidanceParams.phiCmd_rad   = 0; % [rad] commanded roll angle
+C.guidanceParams.phiCmd_rad   = 0.0; % [rad] commanded roll angle
 C.guidanceParams.thetaCmd_rad = 0.0; % [rad] commanded pitch angle
 C.guidanceParams.psiCmd_rad   = 0.0; % [rad] commanded yaw angle
 

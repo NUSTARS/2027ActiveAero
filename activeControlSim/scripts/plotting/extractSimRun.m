@@ -25,6 +25,8 @@ function r = extractSimRun(out, label, forwardAxis)
 %                      {p,q,r}Est_rps     Nx1 estimated body rates [rad/s]
 %                      {x,y,z}AccEst_mps2 Nx1 estimated body accel [m/s^2]
 %                      qEst_na            Nx4 estimated quaternion
+%                      qQuest_na          QUEST quaternion, Nx4 or a bus
+%                                         struct holding it (quest_na)
 %                      flightMode_enum    Nx1 flightMode enum
 %                    simout.controller_bus   optional -- older logs
 %                                         without it read back as zeros
@@ -50,7 +52,8 @@ function r = extractSimRun(out, label, forwardAxis)
 %     eulEst_rad (Nx3 nav-estimated [phi theta psi], 3-2-1, NaN if not
 %     logged), omegaEst_rps (Nx3 nav-estimated body rates [p q r], NaN
 %     if not logged), qEst_na (Nx4 nav-estimated quaternion, sign-matched
-%     to q_na, NaN if not logged), acc_body (Nx3 true body-axis
+%     to q_na, NaN if not logged), qQuest_na (Nx4 QUEST quaternion,
+%     sign-matched to q_na, NaN if not logged), acc_body (Nx3 true body-axis
 %     acceleration [m/s^2]), accEst_mps2 (Nx3 nav-estimated body-axis
 %     acceleration, NaN if not logged), flightMode_int (Nx1 nav flight mode as
 %     its flightMode enum integer value, NaN if not logged),
@@ -190,6 +193,18 @@ if isfield(simout, 'navigation_bus')
     end
 end
 
+% QUEST attitude solution. The model wraps it in a one-element bus
+% (qQuest_na.quest_na), so unwrap that if present. NaN if not logged.
+qQuest_na = nan(N, 4);
+if isfield(simout, 'navigation_bus') && isfield(simout.navigation_bus, 'qQuest_na')
+    ts_quest = simout.navigation_bus.qQuest_na;
+    if isstruct(ts_quest)
+        questFields = fieldnames(ts_quest);
+        ts_quest = ts_quest.(questFields{1});
+    end
+    qQuest_na = extractHeld_local(ts_quest, t, N, 4);
+end
+
 % Body-axis acceleration: truth from the EOM, estimate from the nav bus
 % (NaN if not logged).
 acc_body = extractHeld_local(eom.accBdy_mps2, t, N, 3);
@@ -256,10 +271,12 @@ end
 
 q_na = q_na ./ vecnorm(q_na, 2, 2);
 
-% q and -q are the same attitude; flip the estimate onto the truth's
+% q and -q are the same attitude; flip the estimates onto the truth's
 % hemisphere so the overlaid traces don't jump by sign alone.
 flipSign = sum(qEst_na .* q_na, 2) < 0;
 qEst_na(flipSign,:) = -qEst_na(flipSign,:);
+flipSign = sum(qQuest_na .* q_na, 2) < 0;
+qQuest_na(flipSign,:) = -qQuest_na(flipSign,:);
 
 % ---------------------------------------------------------- derived signals
 fwd_body = forwardAxis(:);
@@ -333,6 +350,7 @@ r = struct( ...
     'eulEst_rad', eulEst_rad, ...
     'omegaEst_rps', omegaEst_rps, ...
     'qEst_na',   qEst_na, ...
+    'qQuest_na', qQuest_na, ...
     'acc_body',  acc_body, ...
     'accEst_mps2', accEst_mps2, ...
     'flightMode_int', flightMode_int, ...
