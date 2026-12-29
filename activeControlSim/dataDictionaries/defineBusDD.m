@@ -130,6 +130,15 @@ B.complementaryFilter_bus = makeBus_local({
     'posEst_m',          3, 'double'
 });
 
+B.kalman_bus = makeBus_local({
+    'P_plus',      [15 15],  'double'
+    'errx_plus',   15,       'double'
+    'z',           9,        'double'
+    'K',           [15 9],   'double'
+    'H',           [9 15],   'double'
+    'S',           [9 9],    'double'
+});
+
 B.filter_bus = makeBus_local({
     'eulerAnglesEst_rad',3, 'double'
     'qEst_na',           4, 'double'
@@ -142,6 +151,7 @@ B.filter_bus = makeBus_local({
     'altitudeBias_m',    1, 'double'
     'llaBias_na',        3, 'double'
     'gpsValid_b',        1, 'boolean'
+    'kalman_bus',        1, 'Bus: kalman_bus'
 });
 
 B.deadReckoning_bus = makeBus_local({
@@ -173,6 +183,7 @@ B.navigation_bus = makeBus_local({
     'xPosEst_m',         1, 'double'
     'yPosEst_m',         1, 'double'
     'zPosEst_m',         1, 'double'
+    'kalman_bus',        1, 'Bus: kalman_bus'
 });
 
 % --------------------------------------------------------------- guidance
