@@ -39,7 +39,8 @@
 %       outerLoop_bus.{pitch,yaw,roll}OuterLoop_bus
 %         rateCmd_rps, rateLimited_b, saturated_b
 %       innerLoop_bus.{pitch,yaw,roll}InnerLoop_bus
-%         control_deg, controlMoment_Nm, rateLimted_b, saturated_b
+%         control_deg, adaptationGain_na (pitch/yaw only),
+%         rateLimted_b, saturated_b
 %
 %   OUTPUT
 %     Figure 101: States (position/velocity/tilt&roll/AoA/omega/quaternions),
@@ -48,7 +49,8 @@
 %     Figure 102: Trajectory
 %     Figure 104: Controller Evaluation -- one column per axis (Pitch/
 %                 Yaw/Roll), one row per quantity (Euler angle, outer-
-%                 loop output, inner-loop moment, inner-loop output,
+%                 loop output, adaptation gain (pitch/yaw only,
+%                 roll left blank), inner-loop output,
 %                 outer- and inner-loop rate-limit/saturation flags in
 %                 one row).
 %     Figure 105: Attitude Navigation Evaluation -- Pitch/Yaw/Roll
@@ -268,11 +270,11 @@ if numel(runs) > 1
 end
 
 rowYLbl = {{'Euler','[deg]'}, {'Angular Rate','[deg/s]'}, ...
-    {'Moment','[N*m]'}, {'deflection','[deg]'}, {'Limiting'}};
+    {'Adaptation','Gain [-]'}, {'deflection','[deg]'}, {'Limiting'}};
 
 axEuler     = gobjects(1,3);
 axOuterCmd  = gobjects(1,3);
-axInnerMom  = gobjects(1,3);
+axAdaptGain = gobjects(1,3);
 axInnerDeg  = gobjects(1,3);
 axFlag      = gobjects(1,3);
 
@@ -286,8 +288,9 @@ for j = 1:3
     if j == 1, ylabel(axOuterCmd(j), rowYLbl{2}, 'FontSize', 8); end
 end
 for j = 1:3
-    axInnerMom(j) = nexttile(tCtrl); hold(axInnerMom(j),'on'); grid(axInnerMom(j),'on');
-    if j == 1, ylabel(axInnerMom(j), rowYLbl{3}, 'FontSize', 8); end
+    axAdaptGain(j) = nexttile(tCtrl); hold(axAdaptGain(j),'on'); grid(axAdaptGain(j),'on');
+    if j == 1, ylabel(axAdaptGain(j), rowYLbl{3}, 'FontSize', 8); end
+    if j == 3, axis(axAdaptGain(j), 'off'); end   % no roll adaptation yet
 end
 for j = 1:3
     axInnerDeg(j) = nexttile(tCtrl); hold(axInnerDeg(j),'on'); grid(axInnerDeg(j),'on');
@@ -324,7 +327,9 @@ for k = 1:numel(runs)
         plot(axOuterCmd(j), r.t, rad2deg(r.omega_body(:,eulerColOf(j))), '-', 'Color', c, 'LineWidth', 1.2);
         plot(axOuterCmd(j), r.t, rad2deg(r.outerRateCmd_rps(:,j)), '--', 'Color', c, 'LineWidth', 1.2);
 
-        plot(axInnerMom(j), r.t, r.innerMoment_Nm(:,j), '-', 'Color', c, 'LineWidth', 1.2);
+        if j < 3
+            plot(axAdaptGain(j), r.t, r.innerAdaptGain_na(:,j), '-', 'Color', c, 'LineWidth', 1.2);
+        end
         plot(axInnerDeg(j), r.t, r.innerControl_deg(:,j), '-', 'Color', c, 'LineWidth', 1.2);
 
         % Lane order must match flagLaneLbl.

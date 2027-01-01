@@ -40,6 +40,8 @@ function r = extractSimRun(out, label, forwardAxis)
 %                      innerLoop_bus.{pitch,yaw,roll}InnerLoop_bus
 %                        control_deg      Nx1 per-axis fin command [deg]
 %                        controlMoment_Nm Nx1 commanded moment    [N*m]
+%                        adaptationGain_na Nx1 AAC gain, pitch/yaw only,
+%                                         optional
 %                        rateLimted_b     Nx1 rate limiter active [bool]
 %                        saturated_b      Nx1 saturation active   [bool]
 %     label        run label, used in error messages and for run legends
@@ -67,7 +69,7 @@ function r = extractSimRun(out, label, forwardAxis)
 %     columns [pitch yaw roll], zeros if not logged),
 %     innerControl_deg, innerMoment_Nm, innerRateLimited_b,
 %     innerSaturated_b (Nx3, columns [pitch yaw roll], zeros if not
-%     logged)
+%     logged), innerAdaptGain_na (Nx3, same columns, NaN if not logged)
 %
 %   NOTES
 %     - Position/velocity are NED; "down" is flipped in pos_plot/vel_plot
@@ -156,6 +158,15 @@ if isfield(simout, 'controller_bus')
 
     innerControl_deg   = extractAxis3_local(inner, 'control_deg',      t, N);
     innerMoment_Nm      = extractAxis3_local(inner, 'controlMoment_Nm', t, N);
+    % Adaptation gain is only on the pitch/yaw buses, and not in older logs.
+    innerAdaptGain_na = nan(N, 3);
+    adaptBuses = {'pitchInnerLoop_bus','yawInnerLoop_bus','rollInnerLoop_bus'};
+    for j = 1:3
+        if isfield(inner.(adaptBuses{j}), 'adaptationGain_na')
+            innerAdaptGain_na(:,j) = extractHeld_local( ...
+                inner.(adaptBuses{j}).adaptationGain_na, t, N, 1);
+        end
+    end
     innerRateLimited_b  = extractAxis3_local(inner, 'rateLimted_b',     t, N);
     innerSaturated_b    = extractAxis3_local(inner, 'saturated_b',      t, N);
 else
@@ -164,6 +175,7 @@ else
     outerSaturated_b   = zeros(N, 3);
     innerControl_deg   = zeros(N, 3);
     innerMoment_Nm      = zeros(N, 3);
+    innerAdaptGain_na   = nan(N, 3);
     innerRateLimited_b  = zeros(N, 3);
     innerSaturated_b    = zeros(N, 3);
 end
@@ -364,6 +376,7 @@ r = struct( ...
     'outerSaturated_b',   outerSaturated_b, ...
     'innerControl_deg',   innerControl_deg, ...
     'innerMoment_Nm',     innerMoment_Nm, ...
+    'innerAdaptGain_na',  innerAdaptGain_na, ...
     'innerRateLimited_b', innerRateLimited_b, ...
     'innerSaturated_b',   innerSaturated_b);
 end

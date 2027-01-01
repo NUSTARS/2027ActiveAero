@@ -63,10 +63,7 @@ outputNames  = {};
 nTop         = 15;
 scatterPairs = {
     % input                          output
-    'icParams.eulIC_rad(2)',  'olPitchErrMax_pct'
-    'icParams.eulIC_rad(2)',  'olPitchErrAvg_pct'
-    'icParams.eulIC_rad(2)',  'olYawErrMax_pct'
-    'icParams.eulIC_rad(2)',  'olYawErrAvg_pct'
+    'icParams.eulIC_rad(2)',  'activeControlTime_s'
 };
 
 % ------------------------------------------------------------- load

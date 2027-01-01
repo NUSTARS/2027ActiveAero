@@ -36,10 +36,10 @@ P.envParams.groundAlt_m = 848; % [m] above ellipsoid surface (sea level)
 P.envParams.date_y = decyear('01-September-2026','dd-mmm-yyyy'); % [y] year + fraction of year
 
 % Wind Simulations
-P.windParams.useWindShear_b = false;
-P.windParams.useWindTurbulence_b = false;
+P.windParams.useWindShear_b = true;
+P.windParams.useWindTurbulence_b = true;
 P.windParams.constantNed_mps = [0; 0; 0];
-P.windParams.lowAltWindSpeed_mps = 0;
+P.windParams.lowAltWindSpeed_mps = 5;
 P.windParams.lowAltWindDir_deg = 90; % CW from north
 
 % Motor Parameters

@@ -25,17 +25,17 @@ dispersions = {
     'icParams.eulIC_rad',                [0.1 , 0.2, 0.2]   % [roll pitch yaw]
     'windParams.lowAltWindSpeed_mps',    5
     'windParams.lowAltWindDir_deg',      180
-    'aeroParams.finStaticScale_na'       0.1
-    'aeroParams.finControlScale_na'      0.2
-    'aeroParams.finStaticInputScale_na'  0.1
-    'aeroParams.finControlInputScale_na' 0.2
+    'aeroParams.finStaticScale_na'       0.2
+    'aeroParams.finControlScale_na'      0.3
+    'aeroParams.finStaticInputScale_na'  0.2
+    'aeroParams.finControlInputScale_na' 0.3
     'aeroParams.bodyScale_na',           0.1
     'aeroParams.CpBaseShift_m',          0.06
-    'aeroParams.finAngles1_rad'          [0.01, 0.01, 0.01]
-    'aeroParams.finAngles2_rad'          [0.01, 0.01, 0.01]
-    'aeroParams.finAngles3_rad'          [0.01, 0.01, 0.01]
-    'aeroParams.finAngles4_rad'          [0.01, 0.01, 0.01]
-    %'motorParams.thrustScaling_na'       0.05
+    'aeroParams.finAngles1_rad'          [0.02, 0.02, 0.02]
+    'aeroParams.finAngles2_rad'          [0.02, 0.02, 0.02]
+    'aeroParams.finAngles3_rad'          [0.02, 0.02, 0.02]
+    'aeroParams.finAngles4_rad'          [0.02, 0.02, 0.02]
+    'motorParams.thrustScaling_na'       0.1
     % 'sensorParams.gyroTurnOnBias_rps',   0.009
 };
 

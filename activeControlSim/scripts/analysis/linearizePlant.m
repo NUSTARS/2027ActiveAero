@@ -118,7 +118,7 @@ plantTable = table(qbar_Pa(iOk), velList_mps(iOk).', num, den, ...
     'VariableNames', {'dynPressure_Pa', 'airspeed_mps', 'num', 'den'});
 plantTable = sortrows(plantTable, 'dynPressure_Pa');
 
-outFile = fullfile(fileparts(fileparts(mfilename('fullpath'))), 'dataDictionaries', 'plantTable.mat');
+outFile = fullfile(fileparts(fileparts(fileparts(mfilename('fullpath')))), 'dataDictionaries', 'plantTable.mat');
 save(outFile, "plantTable")
 fprintf('Saved %s\n', outFile);
 

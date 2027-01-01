@@ -36,13 +36,13 @@ N.navStates.boostThreshold_mps2 = 35;
 N.navStates.coastThresholdxAcc_mps2 = 0; 
 N.navStates.coastThresholdAlt_m = 200;
 N.navStates.controlTresholdPitchYaw_rad = 1.0;
-N.navStates.controlTresholdPitchYawRate_rps = 1.0;
+N.navStates.controlTresholdPitchYawRate_rps = 3.0;
 
 %% Comp Filter
 N.navComp.filterDelay_na = 500;
 N.navComp.biasWindowSamples = 1000;
 
-N.navComp.attitudeGain = 0.99;
+N.navComp.attitudeGain = 0.999;
 N.navComp.velGain = 0.8;
 N.navComp.posGain = 0.8;
 N.navComp.GPSValidityMaxDiff_mps = 30;
@@ -66,10 +66,10 @@ accNoise  = 0.02;                     % [m/s^2/sqrt(Hz)]
 accBiasQ  = 2*(0.2e-3*9.81)^2/200;    % 0.2 mg, 200 s
 gyroBiasQ = 2*(100*4.848e-6)^2/200;   % 100 deg/hr, 200 s
 
-N.navKalman.Q = N.navControl.dt_s * diag([gyroNoise^2*[1 1 1], accNoise^2*[1 1 1], 0 0 0, accBiasQ*[1 1 1], gyroBiasQ*[1 1 1]]);
+N.navKalman.Q = N.navControl.dt_s * diag([gyroNoise^2*[0.1 0.1 0.1], accNoise^2*[1 1 1], 0 0 0, accBiasQ*[0.01 0.01 0.01], gyroBiasQ*[0.01 0.01 0.01]]);
 
-% Attitude (QUEST) + GPS noise (1-sigma): attitude [rad], position [m], then velocity [m/s]
-N.navKalman.R = diag([0.02 0.02 0.02  3 3 5  0.3 0.3 0.5].^2);
+% Attitude (QUEST) + GPS noise (1-sigma): attitude [rad], position [m], velocity [m/s]
+N.navKalman.R = diag([0.01 0.01 0.01  3 3 5  0.1 0.1 0.3].^2);
 
 navIC_bus.kalman_bus = struct('P_plus', P0);                % nested bus = nested struct
 N.navKalman.betaUnderweight = 0.1;

@@ -217,6 +217,7 @@ B.outerLoop_bus = makeBus_local({
 
 % 'rateLimted_b' spelling matches the model's signal name
 B.innerLoopAxis_bus = makeBus_local({
+    'adaptationGain_na', 1, 'double'
     'control_deg',       1, 'double'
     'controlMoment_Nm',  1, 'double'
     'rateLimted_b',      1, 'boolean'
